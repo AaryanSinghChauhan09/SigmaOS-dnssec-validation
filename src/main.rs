@@ -1,20 +1,15 @@
-//! SigmaOS-dnssec-validation — CLI over the persistent validation store.
+//! SigmaOS-dnssec-validation — DNSSEC validation CLI.
 //!
 //! Commands:
-//!   validation add <id> <name> [kind] [detail]
-//!   validation list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
+//!   check NAME [TYPE] [@SERVER]   dig +dnssec query, report validation
+//!   delv NAME [@SERVER]           Full chain validation (delv)
+//!   batch FILE                    Check each NAME in file (one per line)
 //!
-//! Store location: `--store PATH`, `$SIGMAOS_DNSSEC_VALIDATION_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/dnssec-validation.db`.
+//! Env: SIGMAOS_DIG, SIGMAOS_DELV.
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use dnssec_validation::{DnssecValidation, Event, Validation};
+use dnssec_validation::Dnssec;
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("sigmaos-dnssec-validation: {msg}");
@@ -23,142 +18,95 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-dnssec-validation [--store PATH] <command>\n\
+        "usage: sigmaos-dnssec-validation <command>\n\
          \n\
          commands:\n\
-         \x20 validation add <id> <name> [kind] [detail]\n\
-         \x20 validation list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 check NAME [TYPE] [@SERVER]\n\
+         \x20 delv NAME [@SERVER]\n\
+         \x20 batch FILE"
     );
     std::process::exit(2);
 }
 
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_DNSSEC_VALIDATION_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/dnssec-validation.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/dnssec-validation.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("dnssec-validation.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
+    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match DnssecValidation::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "validation" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_validation(Validation {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+    let d = Dnssec::new();
+    match args[0].as_str() {
+        "check" => {
+            let Some(name) = args.get(1) else { usage() };
+            // args[2] = type, args[3] = @server (either order tolerated
+            // loosely: @-prefixed arg is always the server).
+            let mut qtype = "A".to_string();
+            let mut server = None;
+            for a in &args[2..] {
+                if let Some(s) = a.strip_prefix('@') {
+                    server = Some(s.to_string());
+                } else {
+                    qtype = a.clone();
                 }
             }
-            Some("list") => {
-                for it in store.validations() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
+            match d.query(name, &qtype, server.as_deref()) {
+                Ok(r) => {
+                    println!(
+                        "{} {} status={} ad={} rrsig={} validated={}",
+                        r.name,
+                        r.qtype,
+                        r.status,
+                        r.ad_bit,
+                        r.rrsig_count,
+                        r.validated()
+                    );
+                    if r.validated() {
+                        ExitCode::SUCCESS
+                    } else {
+                        ExitCode::from(1)
+                    }
+                }
+                Err(e) => fail(e),
+            }
+        }
+        "delv" => {
+            let Some(name) = args.get(1) else { usage() };
+            let server = args
+                .get(2)
+                .and_then(|a| a.strip_prefix('@').map(str::to_string));
+            match d.delv(name, server.as_deref()) {
+                Ok(out) => {
+                    print!("{out}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            }
+        }
+        "batch" => {
+            let Some(path) = args.get(1) else { usage() };
+            let text = match std::fs::read_to_string(path) {
+                Ok(t) => t,
+                Err(e) => return fail(e),
+            };
+            let mut failures = 0usize;
+            for line in text.lines() {
+                let name = line.trim();
+                if name.is_empty() || name.starts_with('#') {
+                    continue;
+                }
+                match d.query(name, "A", None) {
+                    Ok(r) => println!("{} {} validated={}", r.name, r.status, r.validated()),
+                    Err(e) => {
+                        println!("{name} ERROR {e}");
+                        failures += 1;
+                    }
                 }
             }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
+            if failures > 0 {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("validations: {}", store.validation_count());
-            println!("events: {}", store.event_count());
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
