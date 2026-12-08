@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-dnssec-validation — DNSSEC validation CLI.
 //!
 //! Commands:
