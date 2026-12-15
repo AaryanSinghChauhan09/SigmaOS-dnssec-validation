@@ -17,22 +17,27 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-dnssec-validation <command>\n\
+const USAGE: &str = "usage: sigmaos-dnssec-validation <command>\n\
          \n\
          commands:\n\
          \x20 check NAME [TYPE] [@SERVER]\n\
          \x20 delv NAME [@SERVER]\n\
-         \x20 batch FILE"
-    );
+         \x20 batch FILE";
+
+fn usage() -> ! {
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        usage();
+        help();
     }
     let d = Dnssec::new();
     match args[0].as_str() {
