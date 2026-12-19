@@ -1,10 +1,13 @@
-// Integration test for SigmaOS-dnssec-validation
-// Verifies the crate builds and links as a dependency.
-#![allow(unused_imports)]
+// SPDX-License-Identifier: GPL-3.0-or-later
+#![forbid(unsafe_code)]
 
-use dnssec_validation as _;
+use dnssec_validation::{validate_name, validate_qtype};
 
 #[test]
-fn crate_links_and_runs() {
-    assert_eq!(2 + 2, 4);
+fn validate_dns_name_and_qtype() {
+    // Arrange & Act & Assert
+    assert!(validate_name("example.invalid").is_ok());
+    assert!(validate_name("").is_err());
+    assert_eq!(validate_qtype("a").unwrap(), "A");
+    assert!(validate_qtype("BOGUS").is_err());
 }
