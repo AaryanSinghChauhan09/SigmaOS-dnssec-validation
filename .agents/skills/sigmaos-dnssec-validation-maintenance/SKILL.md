@@ -1,6 +1,6 @@
 ---
 name: sigmaos-dnssec-validation-maintenance
-description: Maintain SigmaOS-dnssec-validation (system): DNSSEC Validation
+description: "Maintain SigmaOS-dnssec-validation (system): DNSSEC Validation"
 ---
 
 # SigmaOS-dnssec-validation Maintenance & Parity Skill
