@@ -7,7 +7,7 @@ description = "DNSSEC Validation"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-dnssec-validation"]
 depends_on = []
 
 [maturity]
