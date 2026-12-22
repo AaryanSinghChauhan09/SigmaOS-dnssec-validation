@@ -4,7 +4,7 @@ DNSSEC Validation
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-dnssec-validation`
 - **Maturity:** Implemented
 - **Language:** rust
 
