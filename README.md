@@ -1,6 +1,6 @@
 # SigmaOS-dnssec-validation
 
-- **Description:** DNSSEC Validation
+- **Description:** Real DNSSEC validation via `dig`/`delv`.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~430 non-empty LOC
 - **Tests:** `tests/` present

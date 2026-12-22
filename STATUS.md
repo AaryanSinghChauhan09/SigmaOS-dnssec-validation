@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** DNSSEC Validation
+- **Description:** Real DNSSEC validation via `dig`/`delv`.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-dnssec-validation` · Version `0.1.0` · Kind `networking` · Category `Networking`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

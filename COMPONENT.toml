@@ -3,7 +3,7 @@ name = "SigmaOS-dnssec-validation"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "DNSSEC Validation"
+description = "Real DNSSEC validation via `dig`/`delv`."
 upstream = []
 
 [contract]

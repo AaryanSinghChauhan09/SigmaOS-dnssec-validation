@@ -1,10 +1,10 @@
 # SigmaOS-dnssec-validation
 
-DNSSEC Validation
+Real DNSSEC validation via `dig`/`delv`.
 
 ## Overview
 
-`SigmaOS-dnssec-validation` — DNSSEC Validation. It follows the fleet-wide
+`SigmaOS-dnssec-validation` — Real DNSSEC validation via `dig`/`delv`.. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 

@@ -1,6 +1,6 @@
 # SigmaOS-dnssec-validation Component Wiki
 
-DNSSEC Validation
+Real DNSSEC validation via `dig`/`delv`.
 
 ## Component contract
 
