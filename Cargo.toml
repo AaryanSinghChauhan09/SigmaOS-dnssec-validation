@@ -3,7 +3,7 @@ name = "SigmaOS-dnssec-validation"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "DNSSEC Validation"
+description = "Real DNSSEC validation via `dig`/`delv`."
 
 [lib]
 name = "dnssec_validation"
